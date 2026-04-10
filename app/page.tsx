@@ -1,15 +1,35 @@
 'use client'
 
 import { useEffect, useRef, useState, Suspense } from 'react'
+import { useSearchParams } from 'next/navigation'
 import { createClient } from '@/lib/supabase'
 import { useRouter } from 'next/navigation'
 
+type ModalType = 'login' | 'signup' | null
+
 function HomeContent() {
   const router = useRouter()
+  const searchParams = useSearchParams()
   const canvasRef = useRef<HTMLCanvasElement>(null)
   const supabase = createClient()
 
+  const [activeModal, setActiveModal] = useState<ModalType>(null)
   const [menuOpen, setMenuOpen] = useState(false)
+  const [loginEmail, setLoginEmail] = useState('')
+  const [loginPassword, setLoginPassword] = useState('')
+  const [loginLoading, setLoginLoading] = useState(false)
+  const [loginError, setLoginError] = useState('')
+  const [signupName, setSignupName] = useState('')
+  const [signupEmail, setSignupEmail] = useState('')
+  const [signupPassword, setSignupPassword] = useState('')
+  const [signupReferral, setSignupReferral] = useState('')
+  const [signupLoading, setSignupLoading] = useState(false)
+  const [signupError, setSignupError] = useState('')
+  const [signupSuccess, setSignupSuccess] = useState(false)
+  const [showForgot, setShowForgot] = useState(false)
+  const [forgotEmail, setForgotEmail] = useState('')
+  const [forgotLoading, setForgotLoading] = useState(false)
+  const [forgotMsg, setForgotMsg] = useState('')
   const [contactForm, setContactForm] = useState({
     firstName: '',
     lastName: '',
@@ -19,6 +39,16 @@ function HomeContent() {
   })
   const [contactLoading, setContactLoading] = useState(false)
   const [contactMsg, setContactMsg] = useState('')
+
+  useEffect(() => {
+    const modal = searchParams.get('modal')
+    if (modal === 'login') setActiveModal('login')
+    if (modal === 'signup') setActiveModal('signup')
+  }, [searchParams])
+
+  useEffect(() => {
+    document.body.style.overflow = activeModal ? 'hidden' : ''
+  }, [activeModal])
 
   useEffect(() => {
     const canvas = canvasRef.current
@@ -134,6 +164,69 @@ function HomeContent() {
     window.addEventListener('scroll', h)
     return () => window.removeEventListener('scroll', h)
   }, [])
+
+  const openModal = (type: ModalType) => {
+    setActiveModal(type)
+    setMenuOpen(false)
+  }
+  const closeModal = () => {
+    setActiveModal(null)
+    setShowForgot(false)
+    setLoginError('')
+    setForgotMsg('')
+    setSignupError('')
+    setSignupSuccess(false)
+  }
+
+  async function handleLogin(e: React.FormEvent) {
+    e.preventDefault()
+    setLoginLoading(true)
+    setLoginError('')
+    const { error } = await supabase.auth.signInWithPassword({
+      email: loginEmail,
+      password: loginPassword,
+    })
+    if (error) {
+      setLoginError(error.message)
+      setLoginLoading(false)
+      return
+    }
+    router.push('/dashboard')
+  }
+
+  async function handleSignup(e: React.FormEvent) {
+    e.preventDefault()
+    setSignupLoading(true)
+    setSignupError('')
+    const { error } = await supabase.auth.signUp({
+      email: signupEmail,
+      password: signupPassword,
+      options: {
+        data: { full_name: signupName, referral_code: signupReferral },
+        emailRedirectTo: `${window.location.origin}/dashboard`,
+      },
+    })
+    if (error) {
+      setSignupError(error.message)
+      setSignupLoading(false)
+      return
+    }
+    setSignupSuccess(true)
+    setSignupLoading(false)
+  }
+
+  async function handleForgotPassword(e: React.FormEvent) {
+    e.preventDefault()
+    setForgotLoading(true)
+    setForgotMsg('')
+    const { error } = await supabase.auth.resetPasswordForEmail(forgotEmail, {
+      redirectTo: `${window.location.origin}/auth/reset-password`,
+    })
+    setForgotLoading(false)
+    setForgotMsg(
+      error ? error.message : 'Password reset link sent! Check your inbox.',
+    )
+  }
 
   async function handleContact(e: React.FormEvent) {
     e.preventDefault()
@@ -344,6 +437,26 @@ function HomeContent() {
         .footer-legal{display:flex;gap:24px}
         .footer-legal a{font-size:0.72rem;color:rgba(246,241,233,0.25);text-decoration:none;letter-spacing:0.04em;transition:color 0.2s}
         .footer-legal a:hover{color:var(--cream)}
+        .modal-overlay{display:none;position:fixed;inset:0;background:rgba(28,28,28,0.7);z-index:9999;align-items:center;justify-content:center;backdrop-filter:blur(6px);padding:20px}
+        .modal-overlay.active{display:flex}
+        .modal{background:var(--cream);width:100%;max-width:420px;border-radius:var(--radius);overflow:hidden;animation:modalIn 0.3s ease}
+        @keyframes modalIn{from{opacity:0;transform:translateY(20px) scale(0.97)}to{opacity:1;transform:none}}
+        .modal-head{background:var(--ink);padding:28px 32px;display:flex;align-items:center;justify-content:space-between}
+        .modal-head h3{font-family:'Cormorant Garamond',serif;font-size:1.4rem;font-weight:400;color:var(--cream)}
+        .modal-close{background:none;border:none;cursor:pointer;color:rgba(246,241,233,0.4);font-size:1.3rem;line-height:1;transition:color 0.2s}
+        .modal-close:hover{color:var(--cream)}
+        .modal-body{padding:32px;display:flex;flex-direction:column;gap:14px}
+        .modal-input{display:flex;flex-direction:column;gap:6px}
+        .modal-input label{font-size:0.68rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--text-secondary)}
+        .modal-input input{padding:12px 14px;background:var(--surface);border:1px solid var(--border);font-family:'DM Sans',sans-serif;font-size:0.85rem;color:var(--ink);border-radius:var(--radius);outline:none;transition:border-color 0.2s;width:100%}
+        .modal-input input:focus{border-color:var(--gold)}
+        .modal-submit{width:100%;padding:13px;background:var(--ink);color:var(--cream);border:none;font-family:'DM Sans',sans-serif;font-size:0.8rem;letter-spacing:0.12em;text-transform:uppercase;cursor:pointer;border-radius:var(--radius);transition:background 0.25s;margin-top:4px}
+        .modal-submit:hover{background:var(--gold)}.modal-submit:disabled{opacity:0.6;cursor:not-allowed}
+        .modal-switch{text-align:center;font-size:0.78rem;color:var(--text-secondary)}
+        .modal-switch a{color:var(--gold);text-decoration:none;cursor:pointer;font-weight:500}
+        .modal-error{font-size:0.78rem;color:#c0392b;background:rgba(192,57,43,0.07);border:1px solid rgba(192,57,43,0.2);padding:8px 12px;border-radius:var(--radius);text-align:center}
+        .modal-success{font-size:0.82rem;color:var(--sage);background:rgba(74,103,65,0.08);border:1px solid rgba(74,103,65,0.2);padding:12px 16px;border-radius:var(--radius);text-align:center;line-height:1.6}
+        .modal-link{font-size:0.75rem;color:var(--gold);cursor:pointer;text-align:right;text-decoration:underline;margin-top:-6px;background:none;border:none;font-family:'DM Sans',sans-serif;width:100%}
         .reveal{opacity:0;transform:translateY(28px);transition:all 0.7s ease}.reveal.visible{opacity:1;transform:none}
         @keyframes fadeUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
         @media(max-width:900px){.nav-links,.nav-actions{display:none}.hamburger{display:flex}.platform-stats .inner{grid-template-columns:1fr;gap:40px}.seasons-grid{grid-template-columns:1fr}.hiw-steps{grid-template-columns:1fr 1fr}.hiw-header{grid-template-columns:1fr;gap:24px}.referral-inner{grid-template-columns:1fr;gap:40px}.testi-grid{grid-template-columns:1fr}.about-inner{grid-template-columns:1fr;gap:40px}.about-aside{position:static}.contact-inner{grid-template-columns:1fr;gap:48px}.footer-top{grid-template-columns:1fr 1fr;gap:36px}.form-row{grid-template-columns:1fr}.seasons-header{grid-template-columns:1fr}}
@@ -403,13 +516,13 @@ function HomeContent() {
           Contact Us
         </a>
         <div className='mob-actions'>
-          <button className='btn-ghost' onClick={() => router.push('/auth/signin')}>
+          <button className='btn-ghost' onClick={() => openModal('login')}>
             Login
           </button>
           <button className='btn-ghost' onClick={() => router.push('/auth/signup')}>
             Sign Up
           </button>
-          <button className='btn-primary' onClick={() => router.push('/auth/signup')}>
+          <button className='btn-primary' onClick={() => openModal('signup')}>
             Get Started
           </button>
         </div>
@@ -569,7 +682,7 @@ function HomeContent() {
                 predictable returns
               </h2>
             </div>
-            <button className='btn-primary' onClick={() => router.push('/auth/signup')}>
+            <button className='btn-primary' onClick={() => openModal('signup')}>
               Join Season 4
             </button>
           </div>
@@ -661,7 +774,7 @@ function HomeContent() {
                 <button
                   className='btn-primary'
                   style={{ whiteSpace: 'nowrap', padding: '12px 28px' }}
-                  onClick={() => router.push('/auth/signup')}
+                  onClick={() => openModal('signup')}
                 >
                   Invest Now
                 </button>
@@ -784,7 +897,7 @@ function HomeContent() {
             <br />
             <button
               className='btn-lg'
-              onClick={() => router.push('/auth/signup')}
+              onClick={() => openModal('signup')}
               style={{ marginTop: '8px' }}
             >
               Get My Referral Code
@@ -1218,6 +1331,199 @@ function HomeContent() {
           </div>
         </div>
       </footer>
+
+      {/* LOGIN MODAL */}
+      <div
+        className={`modal-overlay ${activeModal === 'login' ? 'active' : ''}`}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) closeModal()
+        }}
+      >
+        <div className='modal'>
+          <div className='modal-head'>
+            <h3>{showForgot ? 'Reset Password' : 'Welcome Back'}</h3>
+            <button className='modal-close' onClick={closeModal}>
+              ✕
+            </button>
+          </div>
+          <div className='modal-body'>
+            {!showForgot ? (
+              <form onSubmit={handleLogin} style={{ display: 'contents' }}>
+                <div className='modal-input'>
+                  <label>Email Address</label>
+                  <input
+                    type='email'
+                    placeholder='you@example.com'
+                    required
+                    value={loginEmail}
+                    onChange={(e) => setLoginEmail(e.target.value)}
+                  />
+                </div>
+                <div className='modal-input'>
+                  <label>Password</label>
+                  <input
+                    type='password'
+                    placeholder='••••••••'
+                    required
+                    value={loginPassword}
+                    onChange={(e) => setLoginPassword(e.target.value)}
+                  />
+                </div>
+                <button
+                  type='button'
+                  className='modal-link'
+                  onClick={() => setShowForgot(true)}
+                >
+                  Forgot password?
+                </button>
+                {loginError && <div className='modal-error'>{loginError}</div>}
+                <button
+                  type='submit'
+                  className='modal-submit'
+                  disabled={loginLoading}
+                >
+                  {loginLoading ? 'Signing In...' : 'Sign In'}
+                </button>
+                <p className='modal-switch'>
+                  Don&apos;t have an account?{' '}
+                  <a
+                    onClick={() => {
+                      setActiveModal('signup')
+                      setLoginError('')
+                    }}
+                  >
+                    Create one
+                  </a>
+                </p>
+              </form>
+            ) : (
+              <form
+                onSubmit={handleForgotPassword}
+                style={{ display: 'contents' }}
+              >
+                <div className='modal-input'>
+                  <label>Email Address</label>
+                  <input
+                    type='email'
+                    placeholder='you@example.com'
+                    required
+                    value={forgotEmail}
+                    onChange={(e) => setForgotEmail(e.target.value)}
+                  />
+                </div>
+                {forgotMsg && (
+                  <div
+                    className={
+                      forgotMsg.includes('sent')
+                        ? 'modal-success'
+                        : 'modal-error'
+                    }
+                  >
+                    {forgotMsg}
+                  </div>
+                )}
+                <button
+                  type='submit'
+                  className='modal-submit'
+                  disabled={forgotLoading}
+                >
+                  {forgotLoading ? 'Sending...' : 'Send Reset Link'}
+                </button>
+                <p className='modal-switch'>
+                  <a onClick={() => setShowForgot(false)}>← Back to Sign In</a>
+                </p>
+              </form>
+            )}
+          </div>
+        </div>
+      </div>
+
+      {/* SIGNUP MODAL */}
+      <div
+        className={`modal-overlay ${activeModal === 'signup' ? 'active' : ''}`}
+        onClick={(e) => {
+          if (e.target === e.currentTarget) closeModal()
+        }}
+      >
+        <div className='modal'>
+          <div className='modal-head'>
+            <h3>Create Account</h3>
+            <button className='modal-close' onClick={closeModal}>
+              ✕
+            </button>
+          </div>
+          <div className='modal-body'>
+            {signupSuccess ? (
+              <div className='modal-success'>
+                ✅ Account created! Please check your email to verify your
+                account, then sign in.
+              </div>
+            ) : (
+              <form onSubmit={handleSignup} style={{ display: 'contents' }}>
+                <div className='modal-input'>
+                  <label>Full Name</label>
+                  <input
+                    type='text'
+                    placeholder='Rafiqul Molla'
+                    required
+                    value={signupName}
+                    onChange={(e) => setSignupName(e.target.value)}
+                  />
+                </div>
+                <div className='modal-input'>
+                  <label>Email Address</label>
+                  <input
+                    type='email'
+                    placeholder='you@example.com'
+                    required
+                    value={signupEmail}
+                    onChange={(e) => setSignupEmail(e.target.value)}
+                  />
+                </div>
+                <div className='modal-input'>
+                  <label>Password</label>
+                  <input
+                    type='password'
+                    placeholder='Create a strong password'
+                    required
+                    value={signupPassword}
+                    onChange={(e) => setSignupPassword(e.target.value)}
+                  />
+                </div>
+                <div className='modal-input'>
+                  <label>Referral Code (Optional)</label>
+                  <input
+                    type='text'
+                    placeholder='Enter code to earn 5% bonus'
+                    value={signupReferral}
+                    onChange={(e) => setSignupReferral(e.target.value)}
+                  />
+                </div>
+                {signupError && (
+                  <div className='modal-error'>{signupError}</div>
+                )}
+                <button
+                  type='submit'
+                  className='modal-submit'
+                  disabled={signupLoading}
+                >
+                  {signupLoading ? 'Creating Account...' : 'Get Started'}
+                </button>
+                <p className='modal-switch'>
+                  Already have an account?{' '}
+                  <a
+                    onClick={
+                      () => router.push('/auth/login')
+                    }
+                  >
+                    Sign in
+                  </a>
+                </p>
+              </form>
+            )}
+          </div>
+        </div>
+      </div>
     </>
   )
 }

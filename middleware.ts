@@ -26,12 +26,12 @@ export async function middleware(request: NextRequest) {
 
   // Protect /dashboard routes
   if (pathname.startsWith('/dashboard') && !user) {
-    return NextResponse.redirect(new URL('/auth/signin', request.url))
+    return NextResponse.redirect(new URL('/?modal=login', request.url))
   }
 
   // Protect /admin routes
   if (pathname.startsWith('/admin') && !user) {
-    return NextResponse.redirect(new URL('/auth/signin', request.url))
+    return NextResponse.redirect(new URL('/?modal=login', request.url))
   }
 
   // Redirect logged-in users away from auth page
